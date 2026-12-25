@@ -1,0 +1,60 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pywebview pyinstaller
+
+      - name: Build FiveMCarStudio.exe
+        run: pyinstaller --noconfirm --clean FiveMCarStudio.spec
+
+      - name: Verify EXE output
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/FiveMCarStudio.exe")) {
+            throw "dist/FiveMCarStudio.exe was not created!"
+          }
+          $sizeMb = [math]::Round((Get-Item "dist/FiveMCarStudio.exe").Length / 1MB, 2)
+          Write-Host "SUCCESS: dist/FiveMCarStudio.exe ($sizeMb MB)"
+
+      - name: Upload FiveMCarStudio.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FiveMCarStudio-Windows-EXE
+          path: dist/FiveMCarStudio.exe
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v1.0.0"
+          $existing = gh release list --json tagName --jq '.[].tagName' | Where-Object { $_ -eq $tag }
+          if ($existing) {
+            gh release upload $tag dist/FiveMCarStudio.exe --clobber
+          } else {
+            gh release create $tag dist/FiveMCarStudio.exe `
+              --title "FiveM Car Studio v1.0.0 (Windows EXE)" `
+              --notes "Standalone Windows executable for FiveM Car Studio. Download FiveMCarStudio.exe and double-click to run."
+          }

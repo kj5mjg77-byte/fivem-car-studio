@@ -1,0 +1,26 @@
+# FiveM Car Studio Sample Car Materials
+newmtl car_paint
+Kd 0.80 0.16 0.14
+map_Kd gt_apex_paint.png
+
+newmtl glass_tint
+Kd 0.18 0.28 0.38
+d 0.45
+
+newmtl tire_rubber
+Kd 0.11 0.11 0.13
+
+newmtl rim_alloy
+Kd 0.72 0.75 0.80
+
+newmtl light_front
+Kd 0.98 0.95 0.78
+
+newmtl light_rear
+Kd 0.90 0.10 0.10
+
+newmtl carbon_trim
+Kd 0.14 0.15 0.18
+
+newmtl interior_dark
+Kd 0.22 0.22 0.25

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FiveM Car Studio — محول السيارات إلى فايف إم</title>
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Studio Toolbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 17H3v-5l2-5h14l2 5v5h-2" />
+            <circle cx="7.5" cy="17" r="2.2" />
+            <circle cx="16.5" cy="17" r="2.2" />
+            <path d="M9.7 17h4.6" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>FiveM Car Studio</h1>
+          <span data-i18n="appSubtitle">محول سيارات Blender و 3D إلى فايف إم تلقائياً</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnToolStatus" class="status-chip" type="button" title="Tools status">
+          <span class="dot" id="modeDot"></span>
+          <span id="modeLabel">جاري الفحص...</span>
+        </button>
+        <button id="btnLoadSample" class="btn btn-subtle" type="button">
+          <span data-i18n="trySample">سيارة تجريبية</span>
+        </button>
+        <label class="btn btn-primary-sm file-btn">
+          <span data-i18n="openModel">فتح مجسم 3D</span>
+          <input id="fileInputTop" type="file" accept=".blend,.fbx,.obj,.glb,.gltf,.dae,.stl" hidden />
+        </label>
+        <button id="btnLangToggle" class="btn btn-ghost" type="button">EN</button>
+      </div>
+    </header>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace">
+      <!-- Center 3D Viewport / Dropzone -->
+      <section class="viewport-pane">
+        <div class="viewport-stage" id="dropZone">
+          <canvas id="carCanvas"></canvas>
+
+          <!-- Empty State Dropzone -->
+          <div class="empty-overlay" id="emptyState">
+            <div class="drop-card">
+              <div class="drop-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </div>
+              <h2 data-i18n="dropTitle">اسحب وأفلت ملف السيارة هنا</h2>
+              <p data-i18n="dropSub">يدعم ملفات Blender (.blend) و FBX و OBJ و GLB و GLTF و DAE و STL</p>
+              <div class="drop-buttons">
+                <label class="btn btn-primary file-btn">
+                  <span data-i18n="chooseFile">اختيار ملف من الجهاز</span>
+                  <input id="fileInputDrop" type="file" accept=".blend,.fbx,.obj,.glb,.gltf,.dae,.stl" hidden />
+                </label>
+                <button id="btnSampleEmpty" class="btn btn-subtle" type="button" data-i18n="trySampleFull">تجربة سيارة رياضية جاهزة</button>
+              </div>
+              <div class="format-tags">
+                <span>.BLEND</span>
+                <span>.FBX</span>
+                <span>.OBJ</span>
+                <span>.GLB</span>
+                <span>.GLTF</span>
+                <span>.DAE</span>
+                <span>.STL</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Binary (.blend / .fbx) Info Overlay -->
+          <div class="binary-overlay hidden" id="binaryState">
+            <div class="binary-card">
+              <div class="binary-badge" id="binaryExtBadge">.BLEND</div>
+              <h3 id="binaryFileName">car.blend</h3>
+              <p id="binaryNotice" data-i18n="binaryReadyDesc">
+                تم تجهيز الملف للتحويل التلقائي عبر Blender + Sollumz. يمكنك ضبط الاسم والفيزياء ثم الضغط على تحويل.
+              </p>
+              <div class="binary-notes" id="binaryNotes"></div>
+            </div>
+          </div>
+
+          <!-- Viewport Floating Controls (Shown when model loaded) -->
+          <div class="vp-controls hidden" id="vpControls">
+            <div class="vp-group">
+              <button class="vp-btn active" data-cam="iso" type="button" data-i18n="camIso">منظور</button>
+              <button class="vp-btn" data-cam="front" type="button" data-i18n="camFront">أمام</button>
+              <button class="vp-btn" data-cam="side" type="button" data-i18n="camSide">جانب</button>
+              <button class="vp-btn" data-cam="rear" type="button" data-i18n="camRear">خلف</button>
+              <button class="vp-btn" data-cam="top" type="button" data-i18n="camTop">علوي</button>
+            </div>
+            <div class="vp-group">
+              <button class="vp-btn active" id="btnColorParts" type="button" data-i18n="colorParts">ألوان القطع</button>
+              <button class="vp-btn" id="btnWireframe" type="button" data-i18n="wireframe">شبكة</button>
+              <button class="vp-btn active" id="btnBones" type="button" data-i18n="boneMarkers">العظام</button>
+            </div>
+          </div>
+
+          <!-- Bottom Stats Strip -->
+          <div class="vp-stats hidden" id="vpStats">
+            <div class="stat-item"><span data-i18n="statFile">الملف</span><strong id="statFileName">—</strong></div>
+            <div class="stat-item"><span data-i18n="statTris">المضلعات</span><strong id="statTris">—</strong></div>
+            <div class="stat-item"><span data-i18n="statParts">القطع</span><strong id="statParts">—</strong></div>
+            <div class="stat-item"><span data-i18n="statTex">الخامات</span><strong id="statTex">—</strong></div>
+            <div class="stat-item"><span data-i18n="statDim">الأبعاد</span><strong id="statDim">—</strong></div>
+          </div>
+
+          <!-- Upload Spinner -->
+          <div class="loading-overlay hidden" id="loadingOverlay">
+            <div class="spinner"></div>
+            <span id="loadingText" data-i18n="analyzing">جاري تحليل المجسم واكتشاف القطع...</span>
+          </div>
+        </div>
+
+        <!-- Alerts Strip below Viewport -->
+        <div class="alerts-bar hidden" id="modelAlerts"></div>
+      </section>
+
+      <!-- Side Inspector & Workflow Panel -->
+      <aside class="inspector-pane">
+        <nav class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="model" type="button" role="tab" data-i18n="tabModel">الموديل والقطع</button>
+          <button class="tab-btn" data-tab="handling" type="button" role="tab" data-i18n="tabHandling">الفيزياء</button>
+          <button class="tab-btn" data-tab="export" type="button" role="tab" data-i18n="tabExport">التصدير</button>
+          <button class="tab-btn" data-tab="tools" type="button" role="tab" data-i18n="tabTools">الأدوات</button>
+        </nav>
+
+        <div class="tab-scroll">
+          <!-- TAB 1: Model & Parts -->
+          <div class="tab-panel active" id="panel-model">
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="identityTitle">بيانات السيارة في FiveM</h3>
+              </div>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="inpSpawnName" data-i18n="lblSpawn">اسم الرسبنة (Spawn)</label>
+                  <input id="inpSpawnName" type="text" placeholder="mygtcar" maxlength="16" class="mono" />
+                </div>
+                <div class="field">
+                  <label for="inpDisplayName" data-i18n="lblDisplay">اسم العرض</label>
+                  <input id="inpDisplayName" type="text" placeholder="Apex GT" />
+                </div>
+                <div class="field">
+                  <label for="inpMake" data-i18n="lblMake">الشركة المصنّعة</label>
+                  <input id="inpMake" type="text" placeholder="CUSTOM" />
+                </div>
+                <div class="field">
+                  <label for="inpAuthor" data-i18n="lblAuthor">اسم المطور</label>
+                  <input id="inpAuthor" type="text" placeholder="FiveM Car Studio" />
+                </div>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="transformTitle">الحجم والاتجاه (GTA V)</h3>
+                <button id="btnAutoScale" class="link-btn" type="button" data-i18n="autoFit">ضبط تلقائي</button>
+              </div>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="inpScale" data-i18n="lblScale">معامل الحجم</label>
+                  <input id="inpScale" type="number" step="0.01" min="0.0001" value="1.0" class="mono" />
+                </div>
+                <div class="field">
+                  <label for="inpRotateZ" data-i18n="lblRotate">تدوير المحور Z</label>
+                  <select id="inpRotateZ">
+                    <option value="0">0°</option>
+                    <option value="90">90°</option>
+                    <option value="180">180°</option>
+                    <option value="270">270°</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="partsTitle">القطع والعظام المكتشفة</h3>
+                <span class="count-badge" id="partsCountBadge">0</span>
+              </div>
+              <div class="parts-list" id="partsList">
+                <div class="muted-empty" data-i18n="noPartsYet">حمّل مجسم 3D لعرض القطع وتوزيع العظام تلقائياً.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: Handling & Physics -->
+          <div class="tab-panel" id="panel-handling">
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="presetTitle">فئة السيارة</h3>
+              </div>
+              <div class="preset-grid" id="presetGrid"></div>
+            </div>
+
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="tuningTitle">تعديل الفيزياء (handling.meta)</h3>
+                <button id="btnResetHandling" class="link-btn" type="button" data-i18n="reset">إعادة ضبط</button>
+              </div>
+              <div class="slider-list" id="handlingSliders"></div>
+
+              <div class="field-grid mt-sm">
+                <div class="field">
+                  <label for="selDriveType" data-i18n="lblDrive">نظام الدفع</label>
+                  <select id="selDriveType">
+                    <option value="0.0">دفع خلفي (RWD)</option>
+                    <option value="0.35">دفع رباعي (AWD)</option>
+                    <option value="1.0">دفع أمامي (FWD)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inpAudioHash" data-i18n="lblAudio">صوت المحرك (GTA Audio)</label>
+                  <input id="inpAudioHash" type="text" placeholder="ELEGY" class="mono" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Build & Export -->
+          <div class="tab-panel" id="panel-export">
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="exportOptsTitle">إعدادات التصدير التلقائي</h3>
+              </div>
+              <div class="field-grid">
+                <div class="field">
+                  <label for="selTexSize" data-i18n="lblTexSize">أقصى دقة للخامات (DDS)</label>
+                  <select id="selTexSize">
+                    <option value="512">512 px (خفيف جداً)</option>
+                    <option value="1024" selected>1024 px (موصى به)</option>
+                    <option value="2048">2048 px (دقة عالية)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="inpLodRatio" data-i18n="lblLod">نسبة LOD الخفيفة</label>
+                  <select id="inpLodRatio">
+                    <option value="0.75">75% (تفاصيل عالية)</option>
+                    <option value="0.55" selected>55% (متوازن)</option>
+                    <option value="0.35">35% (أداء عالي)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Result Panel -->
+            <div class="section hidden" id="resultSection">
+              <div class="result-banner" id="resultBanner">
+                <strong id="resultTitle">تم تجهيز السيارة بنجاح!</strong>
+                <span id="resultSubtitle"></span>
+              </div>
+
+              <div class="command-boxes">
+                <div class="cmd-box">
+                  <span class="cmd-label">server.cfg</span>
+                  <code id="cmdEnsure">ensure mycar</code>
+                  <button class="copy-btn" data-copy="cmdEnsure" type="button" data-i18n="copy">نسخ</button>
+                </div>
+                <div class="cmd-box">
+                  <span class="cmd-label" data-i18n="spawnCmdLabel">أمر الرسبنة</span>
+                  <code id="cmdSpawn">/car mycar</code>
+                  <button class="copy-btn" data-copy="cmdSpawn" type="button" data-i18n="copy">نسخ</button>
+                </div>
+              </div>
+
+              <div class="result-actions">
+                <a id="btnDownloadZip" class="btn btn-primary" href="#" download data-i18n="downloadZip">تحميل حزمة FiveM (.ZIP)</a>
+                <button id="btnOpenFolder" class="btn btn-subtle" type="button" data-i18n="openFolder">فتح المجلد</button>
+              </div>
+
+              <div class="checks-list" id="validationChecks"></div>
+              <div class="files-box">
+                <h4 data-i18n="generatedFilesTitle">الملفات المُنشأة</h4>
+                <ul id="generatedFilesList"></ul>
+              </div>
+            </div>
+
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="consoleTitle">سجل التحويل</h3>
+              </div>
+              <div class="console-box mono" id="consoleLog">
+                <div class="log-line info">[--:--:--] جاهز لاستقبال ملف السيارة...</div>
+              </div>
+            </div>
+
+            <div class="section" id="historySection">
+              <div class="section-head">
+                <h3 data-i18n="historyTitle">التحويلات السابقة</h3>
+              </div>
+              <div class="history-list" id="historyList"></div>
+            </div>
+          </div>
+
+          <!-- TAB 4: External Tools Setup -->
+          <div class="tab-panel" id="panel-tools">
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="toolsStatusTitle">حالة الأدوات المساعدة</h3>
+                <button id="btnRescanTools" class="link-btn" type="button" data-i18n="rescan">إعادة الفحص</button>
+              </div>
+              <p class="helper-text" data-i18n="toolsExplain">
+                يُنشئ التطبيق ملفات FiveM (.meta و fxmanifest.lua و .dds و .yft.xml و .ytd.xml) تلقائياً فوراً.
+                وعند توفر Blender + Sollumz + CodeWalker على جهازك يقوم بتصدير ملفات .yft و .ytd الثنائية تلقائياً أيضاً.
+              </p>
+              <div class="tools-list" id="toolsList"></div>
+            </div>
+
+            <div class="section">
+              <div class="section-head">
+                <h3 data-i18n="pathsTitle">مسارات الأدوات (اختياري)</h3>
+              </div>
+              <div class="field">
+                <label for="cfgBlender">Blender Executable</label>
+                <input id="cfgBlender" type="text" class="mono" placeholder="C:\Program Files\Blender Foundation\Blender 4.2\blender.exe" />
+              </div>
+              <div class="field mt-xs">
+                <label for="cfgSollumz">Sollumz Addon Folder</label>
+                <input id="cfgSollumz" type="text" class="mono" placeholder="%APPDATA%\Blender Foundation\Blender\4.2\scripts\addons\Sollumz" />
+              </div>
+              <div class="field mt-xs">
+                <label for="cfgCodewalker">CodeWalker Folder (CodeWalker.Core.dll)</label>
+                <input id="cfgCodewalker" type="text" class="mono" placeholder="C:\CodeWalker" />
+              </div>
+              <div class="field mt-xs">
+                <label for="cfgTexconv">texconv.exe (DirectXTex BC1/BC3)</label>
+                <input id="cfgTexconv" type="text" class="mono" placeholder="C:\Tools\texconv.exe" />
+              </div>
+              <button id="btnSaveSettings" class="btn btn-primary btn-block mt-sm" type="button" data-i18n="saveSettings">حفظ الإعدادات</button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="inspector-footer">
+          <div class="progress-wrap hidden" id="progressWrap">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <span class="progress-text" id="progressText"></span>
+          </div>
+          <button id="btnConvert" class="btn btn-primary btn-block" type="button" disabled>
+            <span data-i18n="convertBtn">تحويل تلقائي إلى فايف إم</span>
+          </button>
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+  <script src="viewer3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
